@@ -12,12 +12,16 @@
   <a href="https://www.npmjs.com/package/qa-core-verify"><img src="https://img.shields.io/npm/dm/qa-core-verify.svg" alt="npm downloads" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license" /></a>
   <img src="https://img.shields.io/badge/node-%3E%3D22.6-339933?logo=node.js&logoColor=white" alt="Node 22.6 or newer" />
+  <a href="https://x.com/sprintsynergyhq"><img src="https://img.shields.io/badge/X-@sprintsynergyhq-000000" alt="Follow on X" /></a>
 </p>
 
 <p align="center">
   <a href="#quick-start">Quick Start</a> · <a href="#features">Features</a> · <a href="#how-it-works">How it works</a> · <a href="#what-it-checks">Rules</a> · <a href="#configuration">Configuration</a> · <a href="#ci">CI</a> · <a href="https://www.npmjs.com/package/qa-core-verify">npm</a>
 </p>
 
+<p align="center">
+  Daily notes on Playwright testing and AI-written test suites: <a href="https://x.com/sprintsynergyhq">@sprintsynergyhq</a>
+</p>
 ---
 
 qa-core-verify audits a Playwright test suite, often one written by an AI, and reports whether each test can be trusted to go red when the feature breaks.
