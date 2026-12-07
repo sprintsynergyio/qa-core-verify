@@ -66,6 +66,7 @@ export function formatHtml(report: Report): string {
   }
   parts.push('</ul>');
   parts.push('</section>');
+  if (report.coverage) parts.push(coverageHtml(report.coverage));
   parts.push('<section class="filters">');
   parts.push('<h2>Filters</h2>');
   parts.push('<h3>Verdict</h3>');
@@ -135,6 +136,42 @@ export function formatHtml(report: Report): string {
   parts.push('</body>');
   parts.push('</html>');
   return parts.join('\n');
+}
+
+function coverageHtml(coverage: NonNullable<Report['coverage']>): string {
+  const lines = [
+    '<section>',
+    '<h2>Coverage</h2>',
+    '<ul>',
+    `<li>Routes: ${coverage.routes.seen} seen, ${coverage.routes.tested} tested, ${coverage.routes.gaps} gaps</li>`,
+    `<li>Pages: ${coverage.pages.seen} seen, ${coverage.pages.tested} tested, ${coverage.pages.gaps} gaps</li>`,
+    `<li>Features: ${coverage.features.seen} seen, ${coverage.features.tested} tested, ${coverage.features.gaps} gaps</li>`,
+    `<li>Dynamic route calls: ${coverage.dynamicRoutes}</li>`,
+    '</ul>',
+  ];
+  if (coverage.importWalkStopped) {
+    lines.push('<p>The import walk stopped before every relative file was opened.</p>');
+  }
+  if (coverage.gaps.length === 0) {
+    lines.push('<p>No gaps.</p>');
+  }
+  for (const gap of coverage.gaps) {
+    lines.push('<section class="finding">');
+    lines.push(
+      `<h3>${escapeHtml(gap.ruleId)} ${escapeHtml(gap.kind)} ${escapeHtml(displayText(gap.name))}</h3>`,
+    );
+    lines.push(
+      `<p>${escapeHtml(displayText(gap.file))}:${gap.line}:${gap.column} <span class="severity">${escapeHtml(gap.severity)}</span></p>`,
+    );
+    lines.push(`<p>${escapeHtml(collapseNewlines(gap.message))}</p>`);
+    lines.push('<p class="label">Evidence</p>');
+    lines.push(`<pre>${escapeHtml(preserveBlock(gap.evidence))}</pre>`);
+    lines.push('<p class="label">Fix</p>');
+    lines.push(`<pre>${escapeHtml(preserveBlock(gap.fixHint))}</pre>`);
+    lines.push('</section>');
+  }
+  lines.push('</section>');
+  return lines.join('\n');
 }
 
 function findingHtml(finding: ReportFinding): string {

@@ -62,7 +62,7 @@ export function indexParsedFile(sourceFile: ts.SourceFile): FileIndex {
 /** Load a relative module next to `fromFile`. Missing and unreadable files are skipped. */
 export function loadRelative(fromFile: string, specifier: string): FileIndex | undefined {
   if (!isRelativeSpecifier(specifier)) return undefined;
-  const resolved = resolveModule(fromFile, specifier);
+  const resolved = resolveRelativeModule(fromFile, specifier);
   if (!resolved) return undefined;
   if (cache.has(resolved)) {
     const cached = cache.get(resolved);
@@ -348,6 +348,12 @@ function unwrap(expr: ts.Expression): ts.Expression {
     current = current.expression;
   }
   return current;
+}
+
+/** Resolve a relative specifier from `fromFile`. Missing files are undefined. Package names are not resolved. */
+export function resolveRelativeModule(fromFile: string, specifier: string): string | undefined {
+  if (!isRelativeSpecifier(specifier)) return undefined;
+  return resolveModule(fromFile, specifier);
 }
 
 function resolveModule(fromFile: string, specifier: string): string | undefined {

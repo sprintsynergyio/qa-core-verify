@@ -18,7 +18,7 @@ The checker writes one report in four forms. The JSON file and `--json` use this
 
 ## Checks Run
 
-`checksRun` lists the checks that ran. A default run lists `weak-assertion`. `--only locator` lists `locator`. `--only inversion` and `--only faults` list `cannot-fail`. A fault run that raises QCV-L002 also lists `locator`.
+`checksRun` lists the checks that ran. A default run lists `weak-assertion` and `coverage`. `--only locator` lists `locator`. `--only inversion` and `--only faults` list `cannot-fail`. A fault run that raises QCV-L002 also lists `locator`. Those `--only` runs omit `coverage`.
 
 The console prints `Checks run:` with that list. The Markdown report lists it under Checks Run. The HTML report prints it in the header. The console summary, the Markdown summary, and the HTML header also name the `locator` and `cannot-fail` checks that did not run. When neither ran, that sentence is: Trusted means no warn or error findings from the checks that ran. Locator and cannot-fail checks did not run. When only one of them ran, the sentence names the other check.
 
@@ -70,6 +70,18 @@ Each test may have `faults`, one cell per fault. `result` is `pass`, `fail`, `sk
 ## Locators
 
 `--only locator` adds `locators` on each evaluated test. Each entry is one selector from the evidence file, with `status` of `unique`, `ambiguous`, or `never-matched`. `counts` lists assertion match counts. `parentCounts` lists the count of the locator before `.first()`, `.last()`, or `.nth()`. A baseline-red row omits `locators`. The static report omits the field.
+
+## Coverage
+
+`coverage` is present on a static audit. It is omitted from `--only locator`, `--only inversion`, and `--only faults`.
+
+`routes`, `pages`, and `features` each have `seen`, `tested`, and `gaps`. `dynamicRoutes` is the number of `goto` and `toHaveURL` calls whose argument was not a static string. `importWalkStopped` is true when the relative-import walk hit 32 hops or 64 files.
+
+`surfaces` lists every route, page, and feature the suite can see. `tested` is false for a gap. `file`, `line`, and `column` are the first place that surface was seen. Paths are relative to the project folder.
+
+`gaps` lists the untested surfaces. Each gap is QCV-C001 at warn. The summary severity counts do not include these gaps, because a gap is not a finding on a test. The process still exits 1 when a gap is at or above `--fail-on`.
+
+On `example-project/saucedemo`, `node dist/cli.js example-project/saucedemo --format console` on 2026-12-07 printed `Coverage: 3 routes (3 tested, 0 gaps), 0 pages (0 tested, 0 gaps), 0 features (0 tested, 0 gaps). 0 dynamic route calls.` The three routes were `/`, `/inventory.html`, and `/checkout-step-two.html`.
 
 ## Files
 

@@ -12,7 +12,7 @@
   <a href="https://www.npmjs.com/package/qa-core-verify"><img src="https://img.shields.io/npm/dm/qa-core-verify.svg" alt="npm downloads" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license" /></a>
   <img src="https://img.shields.io/badge/node-%3E%3D22.6-339933?logo=node.js&logoColor=white" alt="Node 22.6 or newer" />
-  <a href="https://x.com/sprintsynergyhq"><img src="https://img.shields.io/badge/X-@sprintsynergyhq-000000" alt="Follow on X" /></a>
+  <a href="https://x.com/sprintsynergyio"><img src="https://img.shields.io/badge/X-@sprintsynergyio-000000" alt="Follow on X" /></a>
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  Daily notes on Playwright testing and AI-written test suites: <a href="https://x.com/sprintsynergyhq">@sprintsynergyhq</a>
+  Daily notes on Playwright testing and AI-written test suites: <a href="https://x.com/sprintsynergyio">@sprintsynergyio</a>
 </p>
 ---
 
@@ -41,12 +41,13 @@ untrusted  tests/ai-style/weak-assertions.spec.ts:5  opens the login page and st
     Fix: Add an expect assertion, or call a helper named in qa-core-verify.config.json.
 
 Summary: 9 trusted, 3 review, 6 untrusted, 0 baseline-red, 1 not-run. 6 errors, 3 warnings, 3 info findings.
-Checks run: weak-assertion.
+Coverage: 3 routes (3 tested, 0 gaps), 0 pages (0 tested, 0 gaps), 0 features (0 tested, 0 gaps). 0 dynamic route calls.
+Checks run: weak-assertion, coverage.
 Trusted means no warn or error findings from the checks that ran. Locator and cannot-fail checks did not run.
 Reports: .qa-core/verify/report.json, .qa-core/verify/report.md, .qa-core/verify/report.html.
 ```
 
-Copied from `node dist/cli.js example-project/saucedemo` on 2026-11-14. Other test lines from that run are left out. The summary line is the full run. Exit code was 1.
+Copied from `node dist/cli.js example-project/saucedemo --format console` on 2026-12-07. Other test lines from that run are left out. The summary line is the full run. Exit code was 1. The summary counts are the same as the 2026-11-14 run. The coverage line and the checks line are from the 2026-12-07 run.
 
 <table>
 <tr>
@@ -116,6 +117,7 @@ Node.js 22.6 or later is required. `@playwright/test` and `playwright` are pinne
 
 - **One verdict per test:** trusted, review, untrusted, baseline-red or not-run. See [What It Checks](#what-it-checks).
 - **Static rules (QCV-W000 to QCV-W010):** the TypeScript compiler API reads each spec without running it; helpers and page objects are followed one import level.
+- **Coverage gaps (QCV-C001):** routes, pages, and features the suite can see that no running test reaches. A gap is a warn. It does not change a test verdict.
 - **Hallucinated locators (`--only locator`):** a baseline run, then a run that records how many elements each locator matched.
 - **Assertion inversion (`--only inversion`):** one mutant per assertion in a green test, after a control run; a surviving mutant is QCV-F001.
 - **Fault injection (`--only faults`):** `blank-app` built in, plus your own faults in `qa-core-verify.faults.json`.
@@ -153,7 +155,7 @@ Static rules, QCV-W000 through QCV-W010, read the spec files. They do not open a
 | QCV-W009 | Skipped or focused test | info |
 | QCV-W010 | Hard wait with no assertion after it | info |
 
-`--only locator` adds QCV-L001 through QCV-L004. `--only inversion` adds QCV-F001. `--only faults` adds QCV-F002, QCV-F003, and QCV-F004. Each rule is described in [docs/rules.md](docs/rules.md).
+The static audit also reports QCV-C001. `--only locator` adds QCV-L001 through QCV-L004. `--only inversion` adds QCV-F001. `--only faults` adds QCV-F002, QCV-F003, and QCV-F004. `--only locator`, `--only inversion`, and `--only faults` do not include coverage. Each rule is described in [docs/rules.md](docs/rules.md).
 
 ---
 
@@ -179,6 +181,18 @@ The detail behind each step is in [How It Decides](#how-it-decides).
 The static pass parses each spec with the TypeScript compiler API. It does not execute spec code. Helpers and page objects are followed one import level. A second import is QCV-W000 when the call could be an assertion or a locator.
 
 A test is trusted when the checks that ran found no warn or error. A warn is review. An error is untrusted. Skip and fixme are not-run. That includes a skip or fixme on the test, `test.skip()` or `test.fixme()` in the body, `testInfo.skip()`, and a test that `test.describe.serial` did not run after an earlier failure. A test skipped in one project and run in another is not `not-run`. It is `not-run` only when no project ran it.
+
+### Coverage Gaps
+
+The static audit lists routes, pages, and features the suite can see, and which of those no running test reaches. QCV-C001 is a warn for each gap. It is printed in the coverage section. It is not attached to a test, so it does not change that test's verdict or the summary counts. With `--fail-on warn` or `--fail-on info`, a gap exits 1. The default `--fail-on error` does not.
+
+A route is a static string passed to `goto` or `toHaveURL`, or an entry in `qa-core-verify.coverage.json`. A path and a full URL on the Playwright `baseURL` are the same route. The query string, the hash, and a trailing slash are dropped. A `goto` whose argument is not a static string is a dynamic route call. It is counted. It is not a route and it is not a gap.
+
+A page is an exported class whose name ends with `Page`, or whose constructor takes a parameter named `page` or typed `Page`. A catalog entry is also a page. A page is tested when a running test constructs it.
+
+A feature is a name in `qa-core-verify.coverage.json`. The checker does not invent feature names. A feature is tested when a running test title, describe title, or `test.step` uses that exact name.
+
+The coverage walk follows relative imports until a cycle, 32 hops, or 64 files. That walk is separate from the assertion walk, which still stops at one import. A call named `test` is a test. A `const` alias of `test` is not. A route written as a function parameter is dynamic, even when every caller passes a string. `let` and `var` route strings are dynamic. `export *` uses the first file in source order that exports the name.
 
 ### Hallucinated Locators
 
@@ -266,6 +280,16 @@ An optional `qa-core-verify.config.json` in the project directory names assertio
 
 Faults live in `qa-core-verify.faults.json` in the project directory. A missing file still runs `blank-app`. A file that omits `blank-app` still runs it first. An entry whose id is `blank-app` and whose type is not `blank-app` exits 2 before the temp copy.
 
+Coverage names live in `qa-core-verify.coverage.json` in the project directory. A missing file still reports routes and pages found in the suite. The keys are `routes`, `pages`, and `features`. Each value is an array of strings. An unknown key, a duplicate, or an empty string exits 2.
+
+```json
+{
+  "routes": ["/checkout-complete.html"],
+  "pages": ["CheckoutPage"],
+  "features": ["remove from cart"]
+}
+```
+
 `--config <file>` forwards a Playwright config to a temp run. `--config .` is accepted when that directory holds a `playwright.config.*` file. A directory with no such file is refused before the copy, and the command exits 2.
 
 ## CI
@@ -280,8 +304,9 @@ This repository's own CI typechecks and tests on Node 22 and Node 24, on Ubuntu 
 
 A clean report does not prove a suite is complete or correct. It only reports the checks that ran.
 
-- The static pass does not open a browser and does not follow imports past one level.
-- Coverage gaps are not part of this build. An AI agent red-team pack is not part of this build.
+- The static assertion pass does not open a browser and does not follow imports past one level. The coverage walk follows relative imports further, with a cycle check, a hop limit of 32, and a file limit of 64.
+- An AI agent red-team pack is not part of this build.
+- Coverage does not crawl the app and does not open a browser. A route, page, or feature that appears in neither the suite, its relative imports, nor `qa-core-verify.coverage.json` is not reported. A gap does not change a test verdict.
 - Under any fault the `page` fixture action timeout is 8 seconds and the navigation timeout is 15 seconds. The baseline keeps the project values. A test that needs longer fails under every fault and counts as broken, which hides QCV-F002 and QCV-F004 for it. The fault file does not set these timeouts. `performance_glitch_user` on SauceDemo can be slow enough to hit that cap. See [example-project/saucedemo/FAULTS.md](example-project/saucedemo/FAULTS.md).
 - `user-swap` variables reach the Playwright process. Names that start with `QCV_` are refused.
 - `block-request` does not affect the Playwright `request` fixture or a service worker. A request-only test listed under that fault can still be QCV-F003.

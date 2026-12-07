@@ -1,3 +1,4 @@
+import type { CoverageReport } from '../coverage/collect.js';
 import type { FaultRunSummary, InversionSummary, Report, ReportSummary, ReportTest } from './model.js';
 import { trustNote } from './model.js';
 import { collapseNewlines, displayText, escapeControls } from './paths.js';
@@ -35,6 +36,7 @@ export function formatConsoleReport(report: Report, reportPaths: readonly string
   lines.push(summaryLine(report.summary));
   if (report.inversion) lines.push(inversionLine(report.inversion));
   if (report.faultRun) lines.push(faultLine(report.faultRun, report.tests));
+  if (report.coverage) lines.push(...coverageLines(report.coverage));
   lines.push(checksLine(report.checksRun));
   const note = trustNote(report.checksRun);
   if (note) lines.push(note);
@@ -74,6 +76,27 @@ export function faultLine(faultRun: FaultRunSummary, tests: readonly ReportTest[
     return `${fault.id} ${tally.fail} fail, ${tally.pass} pass, ${tally.skipped} skipped, ${tally['not-run']} not-run`;
   });
   return `Faults: ${parts.join('; ')}.`;
+}
+
+export function coverageLines(coverage: CoverageReport): string[] {
+  const kindLine = (tally: CoverageReport['routes'], singular: string, plural: string): string =>
+    `${countLabel(tally.seen, singular, plural)} (${tally.tested} tested, ${countLabel(tally.gaps, 'gap', 'gaps')})`;
+  const stopped = coverage.importWalkStopped ? ' Import walk stopped.' : '';
+  const line = [
+    'Coverage:',
+    `${kindLine(coverage.routes, 'route', 'routes')},`,
+    `${kindLine(coverage.pages, 'page', 'pages')},`,
+    `${kindLine(coverage.features, 'feature', 'features')}.`,
+    `${countLabel(coverage.dynamicRoutes, 'dynamic route call', 'dynamic route calls')}.${stopped}`,
+  ].join(' ');
+  const gaps = coverage.gaps.map((gap) =>
+    [
+      `  ${gap.ruleId}  ${gap.severity}  ${gap.kind}  ${oneLine(gap.name)}  ${displayText(gap.file)}:${gap.line}:${gap.column}`,
+      `    Evidence: ${oneLine(gap.evidence)}`,
+      `    Fix: ${oneLine(gap.fixHint)}`,
+    ].join('\n'),
+  );
+  return [line, ...gaps];
 }
 
 export function checksLine(checksRun: readonly string[]): string {

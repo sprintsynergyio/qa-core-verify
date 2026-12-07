@@ -688,6 +688,32 @@ warn
 
 None.
 
+## QCV-C001 Coverage Gap
+
+### What
+
+A route, page, or feature the suite can see, and no running test reaches. The finding is listed in the coverage section of the report. It is not attached to a test.
+
+### Why
+
+A green suite can still leave a page, a route, or a named feature with no test. The gap is that missing check.
+
+### Bad Example
+
+`qa-core-verify.coverage.json` lists `/checkout-complete.html`. No running test passes that path to `goto` or `toHaveURL`.
+
+### Good Example
+
+A running test calls `page.goto('/checkout-complete.html')`, or the path is removed from the catalog when the suite should not cover it.
+
+### Severity
+
+warn
+
+### Related Lint Rule
+
+None.
+
 ## Known Limits
 
 An `expect` in `beforeEach`, `afterEach`, `beforeAll`, or `afterAll` does not count as an assertion for the test. The hook is not part of the test body. A test that only asserts in `beforeEach` is still QCV-W001.
@@ -706,7 +732,7 @@ When the baseline ran tests and none of those locations match the inventory, std
 
 `QCV_TEST_LOCATION_DRIFT=1` is a test-only environment variable. It forces the generated fixture to report the wrong test locations, so the drift guard above can be tested. Do not set it for a real suite. A fault run then exits 2. `user-swap` cannot set it, because names that start with `QCV_` are refused. The worker restores `Error.captureStackTrace` and `Error.prepareStackTrace` on process exit. That restore runs as the worker process ends, so it does not change the fault results of the run. The spec line of a plain test in a fault run is the check that the wrapper kept the call site.
 
-Imports are followed one level, into a helper or a page object in a local file. A call that needs a second import is QCV-W000 when that call could be an assertion or a locator. A call used only as an argument to a Playwright action, such as a user name passed to `fill`, is not reported.
+Assertion imports are followed one level, into a helper or a page object in a local file. A call that needs a second import is QCV-W000 when that call could be an assertion or a locator. A call used only as an argument to a Playwright action, such as a user name passed to `fill`, is not reported. The coverage walk is separate. It follows relative imports until a cycle, 32 hops, or 64 files.
 
 `test.skip(condition)` and `test.fixme(condition)` inside a test body are annotations. QCV-W009 flags the declaration forms, including `describe.fixme`.
 

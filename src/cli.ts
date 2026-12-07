@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { collectCoverage, coverageGapFindings } from './coverage/collect.js';
 import { loadVerifyConfig } from './config.js';
 import { exitCodeFor, isSeverity } from './exit-code.js';
 import { discoverSpecs, findPlaywrightConfig } from './inventory/discover.js';
@@ -22,6 +23,8 @@ import { ToolError } from './tool-error.js';
 export const HELP = `qa-core-verify <project-dir> [spec globs...] [--json] [--format console,json,md,html] [--out <dir>] [--fail-on error|warn|info] [--only locator|locator-evidence|inversion|faults] [--config <file>] [--max-runs <n>] [--keep-workspace]
 
 Audit a Playwright suite for weak assertions (QCV-W000 through QCV-W010).
+The static audit also reports coverage gaps (QCV-C001): routes, pages, and features the suite can see that no running test reaches.
+A coverage gap does not change a test verdict. It is a warn. The default --fail-on error does not exit 1 for a gap alone.
 --only locator runs QCV-L001 through QCV-L004 against a temp copy of the suite.
 --only inversion runs QCV-F001 by inverting one assertion at a time in a temp copy.
 --only faults runs QCV-F002, QCV-F003, and QCV-F004 against a temp copy. blank-app always runs.
@@ -163,6 +166,7 @@ export function run(
     const findings = collectFindings(tests, skippedDescribes);
     const emptyNotice = emptySuiteNotice(discovery.files.length, tests.length);
     const configFile = findPlaywrightConfig(projectDir);
+    const coverage = collectCoverage(projectDir, discovery.files, configFile);
     const report = buildReport({
       projectDir,
       configFile,
@@ -170,9 +174,10 @@ export function run(
       tests,
       skippedDescribes,
       findings,
-      checksRun: CHECKS_RUN,
+      checksRun: [...CHECKS_RUN, 'coverage'],
       startedAt,
       finishedAt: now(),
+      coverage,
     });
     const outDir = options.outDir ? path.resolve(cwd, options.outDir) : path.join(projectDir, '.qa-core', 'verify');
     const written = writeReportFiles(report, outDir, options.formats);
@@ -185,7 +190,7 @@ export function run(
     } else if (options.formats.includes('console')) {
       process.stdout.write(`${consoleText(report, shown)}\n`);
     }
-    return exitCodeFor(findings, options.failOn);
+    return exitCodeFor([...findings, ...coverageGapFindings(coverage)], options.failOn);
   } catch (error) {
     if (error instanceof ToolError) {
       console.error(error.message);
