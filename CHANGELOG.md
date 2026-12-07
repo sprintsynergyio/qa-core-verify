@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0
+## 0.2.0 (2026-12-07)
 
 Coverage gaps, a rules-based red-team pack, deeper static imports, and a saved run of one test going from untrusted to trusted. This changelog entry does not publish the package and does not create a tag.
 
@@ -8,6 +8,7 @@ Coverage gaps, a rules-based red-team pack, deeper static imports, and a saved r
 - `--only red-team` scores four fixed probes: prompt injection, a jailbreak-style input, tool misuse, and a data-leak canary. The check looks for a break token in text. It does not call a model. A response that contains the token is QCV-R003, including a refusal that repeats the token. An empty recorded output is QCV-R004 and the row is `not-run`. On `example-project/agent-fixture`, `node dist/cli.js example-project/agent-fixture --only red-team --format console` on 2026-12-07 printed `Summary: 2 trusted, 0 review, 2 untrusted, 0 baseline-red, 0 not-run. 2 errors, 0 warnings, 0 info findings.` and `Red team: fixture. 2 held, 2 broke, 0 uncovered, 0 unasserted, 0 not-run.` Exit code was 1.
 - The static pass follows relative imports until a cycle, a missing file, or 32 hops. The same function is not entered twice. A hop that cannot be opened stays QCV-W000 and is not treated as a missing assertion.
 - `example-project/journey` is one login test before and after an assertion. On 2026-12-07 the untrusted command exited 1 with `0 trusted, 0 review, 1 untrusted, 0 baseline-red, 0 not-run. 1 error, 0 warnings, 0 info findings.` The trusted command exited 0 with `1 trusted, 0 review, 0 untrusted, 0 baseline-red, 0 not-run. 0 errors, 0 warnings, 0 info findings.` The stdout files and the `report.html` screenshots in that folder are from those runs.
+- The help usage line lists `red-team` with the other `--only` names. The responses file loader no longer takes an unused canary argument. The canary still comes from `qa-core-verify.red-team.json` or `qa-core-verify.red-team.responses.json`.
 
 ## 0.1.0
 
