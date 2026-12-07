@@ -1,6 +1,6 @@
 {
   "name": "qa-core-verify",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Audits a Playwright suite and reports whether each test can be trusted to go red when the feature breaks.",
   "keywords": [
     "playwright",

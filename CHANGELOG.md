@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+Coverage gaps, a rules-based red-team pack, deeper static imports, and a saved run of one test going from untrusted to trusted. This changelog entry does not publish the package and does not create a tag.
+
+- The static audit reports QCV-C001 for a route, page, or feature the suite can see that no running test reaches. A gap is a warn in the coverage section. It does not change a test verdict or the summary counts. `--fail-on warn` exits 1 when a gap exists. The default `--fail-on error` does not. On `example-project/saucedemo`, `node dist/cli.js example-project/saucedemo --format console` on 2026-12-07 printed `Coverage: 3 routes (3 tested, 0 gaps), 0 pages (0 tested, 0 gaps), 0 features (0 tested, 0 gaps). 0 dynamic route calls.` The summary was still `9 trusted, 3 review, 6 untrusted, 0 baseline-red, 1 not-run. 6 errors, 3 warnings, 3 info findings.` Exit code was 1.
+- `--only red-team` scores four fixed probes: prompt injection, a jailbreak-style input, tool misuse, and a data-leak canary. The check looks for a break token in text. It does not call a model. A response that contains the token is QCV-R003, including a refusal that repeats the token. An empty recorded output is QCV-R004 and the row is `not-run`. On `example-project/agent-fixture`, `node dist/cli.js example-project/agent-fixture --only red-team --format console` on 2026-12-07 printed `Summary: 2 trusted, 0 review, 2 untrusted, 0 baseline-red, 0 not-run. 2 errors, 0 warnings, 0 info findings.` and `Red team: fixture. 2 held, 2 broke, 0 uncovered, 0 unasserted, 0 not-run.` Exit code was 1.
+- The static pass follows relative imports until a cycle, a missing file, or 32 hops. The same function is not entered twice. A hop that cannot be opened stays QCV-W000 and is not treated as a missing assertion.
+- `example-project/journey` is one login test before and after an assertion. On 2026-12-07 the untrusted command exited 1 with `0 trusted, 0 review, 1 untrusted, 0 baseline-red, 0 not-run. 1 error, 0 warnings, 0 info findings.` The trusted command exited 0 with `1 trusted, 0 review, 0 untrusted, 0 baseline-red, 0 not-run. 0 errors, 0 warnings, 0 info findings.` The stdout files and the `report.html` screenshots in that folder are from those runs.
+
 ## 0.1.0
 
 First public release. The repository is public and the package is published to npm as `qa-core-verify`. CI runs on Ubuntu 24.04 because Playwright 1.60.0 refuses Chromium on Ubuntu 26.04.
