@@ -1,0 +1,7 @@
+trusted  tests/login.spec.ts:3  login lands on the inventory page
+
+Summary: 1 trusted, 0 review, 0 untrusted, 0 baseline-red, 0 not-run. 0 errors, 0 warnings, 0 info findings.
+Coverage: 1 route (1 tested, 0 gaps), 0 pages (0 tested, 0 gaps), 0 features (0 tested, 0 gaps). 1 dynamic route call.
+Checks run: weak-assertion, coverage.
+Trusted means no warn or error findings from the checks that ran. Locator and cannot-fail checks did not run.
+Reports: none.

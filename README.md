@@ -351,6 +351,8 @@ A clean report does not prove a suite is complete or correct. It only reports th
 
 `example-project/saucedemo` is a Playwright suite for [SauceDemo](https://www.saucedemo.com), a free practice app. It has a few honest tests and deliberately weak tests. The weak spots are marked with `SEEDED` comments and listed in `expected-findings.json`. See [example-project/saucedemo/README.md](example-project/saucedemo/README.md).
 
+`example-project/journey` is the same login test before and after an assertion. The untrusted run and the trusted run, including screenshots of `report.html`, are in [example-project/journey/README.md](example-project/journey/README.md). Those files were copied from a run on 2026-12-07.
+
 ```sh
 npx playwright install chromium
 npm run demo:saucedemo -- tests/good
