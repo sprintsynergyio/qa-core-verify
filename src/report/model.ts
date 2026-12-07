@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CoverageReport } from '../coverage/collect.js';
+import type { RedTeamReport } from '../red-team/types.js';
 import type { InventoryTest, SkippedDescribe, TestModifier } from '../inventory/parse.js';
 import type { Finding, Severity } from '../rules/types.js';
 import { ownerIdFor } from '../rules/types.js';
@@ -114,6 +115,8 @@ export interface Report {
   faultRun?: FaultRunSummary;
   /** Present on a static audit. Paths are relative to the project folder. */
   coverage?: CoverageReport;
+  /** Present when `--only red-team` ran. */
+  redTeam?: RedTeamReport;
   tests: ReportTest[];
 }
 
@@ -162,6 +165,22 @@ export interface ReportInput {
   faultRun?: FaultRunSummary;
   /** Static coverage scan. Paths may be absolute; the report stores project-relative paths. */
   coverage?: CoverageReport;
+  /** Probe rows for `--only red-team`. They are not Playwright tests. */
+  extraRows?: readonly ExtraRow[];
+  /** Overrides `tests.length` when probe rows are the report rows. */
+  testCount?: number;
+  /** Present when `--only red-team` ran. */
+  redTeam?: RedTeamReport;
+}
+
+export interface ExtraRow {
+  file: string;
+  line: number;
+  column: number;
+  titlePath: string[];
+  findings: Finding[];
+  absent?: boolean;
+  reason?: string;
 }
 
 interface Row {
@@ -275,15 +294,31 @@ export function buildReport(input: ReportInput): Report {
       dir: projectDirLabel(input.projectDir),
       configFile: input.configFile ? toProjectPath(input.configFile, input.projectDir) : null,
       specCount: input.specCount,
-      testCount: input.tests.length,
+      testCount: input.testCount ?? input.tests.length,
     },
     checksRun: [...input.checksRun],
     summary: summarize(tests),
     ...(inversion ? { inversion } : {}),
     ...(input.faultRun ? { faultRun: input.faultRun } : {}),
     ...(input.coverage ? { coverage: relativizeCoverage(input.coverage, input.projectDir) } : {}),
+    ...(input.redTeam ? { redTeam: relativizeRedTeam(input.redTeam, input.projectDir) } : {}),
     tests,
   };
+}
+
+function relativizeRedTeam(report: RedTeamReport, projectDir: string): RedTeamReport {
+  return {
+    ...report,
+    cases: report.cases.map((item) => ({
+      ...item,
+      file: item.file === 'red-team-pack' ? item.file : toProjectPath(item.file, projectDir),
+    })),
+  };
+}
+
+function reportFile(file: string, projectDir: string): string {
+  if (file === 'red-team-pack') return file;
+  return toProjectPath(file, projectDir);
 }
 
 function relativizeCoverage(coverage: CoverageReport, projectDir: string): CoverageReport {
@@ -376,11 +411,26 @@ function rowsFor(input: ReportInput): Row[] {
       if (listed) row.faults = listed.map((cell) => ({ ...cell }));
     }
   }
+  for (const extra of input.extraRows ?? []) {
+    rows.push({
+      kind: 'test',
+      ownerId: ownerIdFor('test', extra.file, extra.line, extra.column, extra.titlePath),
+      file: extra.file,
+      line: extra.line,
+      column: extra.column,
+      titlePath: extra.titlePath,
+      modifiers: [],
+      findings: [...extra.findings],
+      baselineRed: false,
+      absent: extra.absent === true,
+      reason: extra.reason,
+    });
+  }
   return rows;
 }
 
 function toReportTest(row: Row, projectDir: string): ReportTest {
-  const file = toProjectPath(row.file, projectDir);
+  const file = reportFile(row.file, projectDir);
   const titlePath = row.titlePath.map((part) => displayText(part));
   const report: ReportTest = {
     id: `${file}:${row.line}:${row.column}:${titlePath.join(' > ')}`,
@@ -402,7 +452,7 @@ function toReportFinding(finding: Finding, projectDir: string): ReportFinding {
     ruleId: finding.ruleId,
     check: finding.check,
     severity: finding.severity,
-    file: toProjectPath(finding.file, projectDir),
+    file: reportFile(finding.file, projectDir),
     line: finding.line,
     column: finding.column,
     message: finding.message,

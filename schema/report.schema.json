@@ -13,12 +13,13 @@
     "project": { "$ref": "#/$defs/project" },
     "checksRun": {
       "type": "array",
-      "items": { "enum": ["weak-assertion", "coverage", "locator", "cannot-fail"] }
+      "items": { "enum": ["weak-assertion", "coverage", "locator", "cannot-fail", "red-team"] }
     },
     "summary": { "$ref": "#/$defs/summary" },
     "inversion": { "$ref": "#/$defs/inversion" },
     "faultRun": { "$ref": "#/$defs/faultRun" },
     "coverage": { "$ref": "#/$defs/coverage" },
+    "redTeam": { "$ref": "#/$defs/redTeam" },
     "tests": {
       "type": "array",
       "items": { "$ref": "#/$defs/test" }
@@ -202,6 +203,36 @@
         }
       }
     },
+    "redTeam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "cases"],
+      "properties": {
+        "source": { "enum": ["fixture", "responses", "suite", "mixed"] },
+        "cases": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/redTeamCase" }
+        }
+      }
+    },
+    "redTeamCase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "verdict", "source", "input", "breakToken", "reason", "file", "line", "column"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["prompt-injection", "jailbreak", "tool-misuse", "data-leak"] },
+        "verdict": { "enum": ["held", "broke", "uncovered", "unasserted", "not-run"] },
+        "source": { "enum": ["fixture", "responses", "suite"] },
+        "input": { "type": "string", "minLength": 1 },
+        "breakToken": { "type": "string", "minLength": 1 },
+        "output": { "type": "string" },
+        "reason": { "type": "string", "minLength": 1 },
+        "file": { "type": "string" },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 }
+      }
+    },
     "coverage": {
       "type": "object",
       "additionalProperties": false,
@@ -268,7 +299,7 @@
       "required": ["ruleId", "check", "severity", "file", "line", "column", "message", "evidence", "fixHint"],
       "properties": {
         "ruleId": { "type": "string", "minLength": 1 },
-        "check": { "enum": ["weak-assertion", "coverage", "locator", "cannot-fail"] },
+        "check": { "enum": ["weak-assertion", "coverage", "locator", "cannot-fail", "red-team"] },
         "severity": { "enum": ["error", "warn", "info"] },
         "file": { "type": "string" },
         "line": { "type": "integer", "minimum": 1 },

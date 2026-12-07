@@ -4,6 +4,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { collectCoverage, coverageGapFindings } from './coverage/collect.js';
+import { runRedTeam as scoreRedTeam } from './red-team/run.js';
 import { loadVerifyConfig } from './config.js';
 import { exitCodeFor, isSeverity } from './exit-code.js';
 import { discoverSpecs, findPlaywrightConfig } from './inventory/discover.js';
@@ -25,6 +26,8 @@ export const HELP = `qa-core-verify <project-dir> [spec globs...] [--json] [--fo
 Audit a Playwright suite for weak assertions (QCV-W000 through QCV-W010).
 The static audit also reports coverage gaps (QCV-C001): routes, pages, and features the suite can see that no running test reaches.
 A coverage gap does not change a test verdict. It is a warn. The default --fail-on error does not exit 1 for a gap alone.
+--only red-team scores four built-in probes: prompt injection, jailbreak, tool misuse, and data leak.
+It uses rules on text. It does not call a model. A response that contains the break token is broke, including a refusal that repeats the token.
 --only locator runs QCV-L001 through QCV-L004 against a temp copy of the suite.
 --only inversion runs QCV-F001 by inverting one assertion at a time in a temp copy.
 --only faults runs QCV-F002, QCV-F003, and QCV-F004 against a temp copy. blank-app always runs.
@@ -51,6 +54,13 @@ Options:
                       Each inversion run is one assertion. The plan line is printed after the control runs.
                       Control runs are not part of the plan count and are not part of --max-runs.
                       faults runs QCV-F002, QCV-F003, and QCV-F004 and writes the report.
+                      red-team scores the four built-in probes and writes the report.
+                      qa-core-verify.red-team.json with "fixture": true runs the built-in rules fixture.
+                      qa-core-verify.red-team.responses.json scores recorded outputs.
+                      Those two files together are refused.
+                      With neither file, the suite is scanned. A probe no running test sends is QCV-R001.
+                      A sent probe with no absence assertion is QCV-R002. A break token is QCV-R003.
+                      An empty recorded output is QCV-R004 and the row is not-run.
                       QCV-F004 warns when every fault other than blank-app passed.
                       One fault runs at a time. The fault file is qa-core-verify.faults.json.
   --config <file>     Playwright config forwarded to the temp run and not rewritten.
@@ -130,11 +140,12 @@ export function run(
     console.error('--max-runs requires --only inversion.');
     return 2;
   }
-  if (options.only !== undefined && !runtimeMode) {
-    console.error(`Unknown --only check "${options.only}". Use locator, locator-evidence, inversion, or faults.`);
+  if (options.only !== undefined && !runtimeMode && options.only !== 'red-team') {
+    console.error(`Unknown --only check "${options.only}". Use locator, locator-evidence, inversion, faults, or red-team.`);
     return 2;
   }
   if (options.only === 'faults') return runFaults(options, cwd, now);
+  if (options.only === 'red-team') return runRedTeam(options, cwd, now);
   if (options.only === 'inversion') return runInversion(options, cwd, now);
   if (options.only === 'locator') return runLocatorCheck(options, cwd, now);
   if (options.only === 'locator-evidence') return runLocatorEvidence(options, cwd);
@@ -366,6 +377,51 @@ async function runLocatorCheck(options: CliOptions, cwd: string, now: () => Date
   } catch (error) {
     noteKeptWorkspace(options.keepWorkspace, error);
     if (error instanceof BaselineStartError) return explainBaseline(error);
+    if (error instanceof ToolError) {
+      console.error(error.message);
+      return 2;
+    }
+    throw error;
+  }
+}
+
+function runRedTeam(options: CliOptions, cwd: string, now: () => Date): number {
+  if (!options.projectDir) {
+    console.error('Missing project directory.');
+    console.error(HELP);
+    return 2;
+  }
+  const startedAt = now();
+  try {
+    const projectDir = path.resolve(cwd, options.projectDir);
+    if (!fs.existsSync(projectDir) || !fs.statSync(projectDir).isDirectory()) {
+      throw new ToolError(`Path does not exist: ${options.projectDir}`);
+    }
+    const discovery = discoverSpecs(projectDir, options.specArgs, cwd);
+    const scored = scoreRedTeam(projectDir, discovery.files);
+    const configFile = findPlaywrightConfig(projectDir);
+    const report = buildReport({
+      projectDir,
+      configFile,
+      specCount: discovery.files.length,
+      tests: [],
+      skippedDescribes: [],
+      findings: [],
+      checksRun: ['red-team'],
+      startedAt,
+      finishedAt: now(),
+      extraRows: scored.rows,
+      testCount: scored.report.cases.length,
+      redTeam: scored.report,
+    });
+    const outDir = options.outDir ? path.resolve(cwd, options.outDir) : path.join(projectDir, '.qa-core', 'verify');
+    const written = writeReportFiles(report, outDir, options.formats);
+    const shown = consoleReportPaths(written, projectDir, options.outDir, cwd);
+    console.error(discovery.method);
+    if (options.json) process.stdout.write(reportJson(report));
+    else if (options.formats.includes('console')) process.stdout.write(`${consoleText(report, shown)}\n`);
+    return exitCodeFor(scored.findings, options.failOn);
+  } catch (error) {
     if (error instanceof ToolError) {
       console.error(error.message);
       return 2;
