@@ -173,8 +173,8 @@ const TIMER_NAMES = new Set(['setTimeout', 'setInterval', 'setImmediate']);
  * `test` and `expect` must be imported. Named imports may come from
  * `@playwright/test`, `playwright`, `playwright/test`, or a relative fixture
  * file. Those imports are not executed. A relative helper or page object file
- * is parsed one level deep so a test can see its assertions and locators.
- * A second import level is not opened. A call to `extend` on a known test
+ * is parsed through relative imports until a cycle or 32 hops, so a test can see
+ * its assertions and locators. A call to `extend` on a known test
  * binding, and `expect.configure`, become bindings too. A named import from a
  * relative file is a test binding when that file exports it from `extend` or
  * `mergeTests`. Condition-only
@@ -728,19 +728,21 @@ function dedupeModifiers(modifiers: readonly TestModifier[]): TestModifier[] {
   return result;
 }
 
-function collectBindings(sourceFile: ts.SourceFile, depth = 0): Bindings {
+function collectBindings(sourceFile: ts.SourceFile, depth = 0, seen: Set<string> = new Set()): Bindings {
   const testLocals = new Set<string>();
   const expectLocals = new Set<string>();
   const softLocals = new Set<string>();
   const namespaces = new Set<string>();
   const mergeLocals = new Set<string>();
   const bindings: Bindings = { testLocals, expectLocals, softLocals, namespaces, mergeLocals };
+  if (seen.has(sourceFile.fileName) || depth > 32) return bindings;
+  seen.add(sourceFile.fileName);
 
   const visit = (node: ts.Node): void => {
     if (ts.isImportDeclaration(node) && node.importClause && ts.isStringLiteral(node.moduleSpecifier)) {
       bindImport(node.importClause, node.moduleSpecifier.text, testLocals, expectLocals, namespaces, mergeLocals);
-      if (depth < 1 && node.moduleSpecifier.text.startsWith('.') && isTestModule(node.moduleSpecifier.text)) {
-        bindImportedFixtures(sourceFile, node, testLocals, depth);
+      if (depth < 32 && node.moduleSpecifier.text.startsWith('.') && isTestModule(node.moduleSpecifier.text)) {
+        bindImportedFixtures(sourceFile, node, testLocals, depth, seen);
       }
     }
     if (ts.isVariableDeclaration(node)) {
@@ -783,6 +785,7 @@ function bindImportedFixtures(
   node: ts.ImportDeclaration,
   testLocals: Set<string>,
   depth: number,
+  seen: Set<string>,
 ): void {
   if (!node.importClause?.namedBindings || !ts.isNamedImports(node.importClause.namedBindings)) return;
   if (!ts.isStringLiteral(node.moduleSpecifier)) return;
@@ -795,7 +798,7 @@ function bindImportedFixtures(
     return;
   }
   const imported = ts.createSourceFile(resolved, text, ts.ScriptTarget.ES2022, true, scriptKindFor(resolved));
-  const exported = exportedTestNames(imported, collectBindings(imported, depth + 1));
+  const exported = exportedTestNames(imported, collectBindings(imported, depth + 1, seen));
   for (const element of node.importClause.namedBindings.elements) {
     const importedName = element.propertyName?.text ?? element.name.text;
     if (exported.has(importedName)) testLocals.add(element.name.text);

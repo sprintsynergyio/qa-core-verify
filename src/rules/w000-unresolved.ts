@@ -18,7 +18,7 @@ export function findUnresolvedHelpers(tests: readonly InventoryTest[]): Finding[
         testTitle: test.titlePath.join(' > '),
         message: 'Could Not Resolve Helper',
         evidence: helper.source,
-        fixHint: `Move the assertion or locator out of ${helper.name} into the test, or into a helper the spec imports directly.`,
+        fixHint: `Export ${helper.name} from a relative file the import chain can open, or move the assertion or locator into the test.`,
         ownerId: ownerIdFor('test', test.file, test.line, test.column, test.titlePath),
       });
     }

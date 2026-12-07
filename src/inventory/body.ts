@@ -139,9 +139,12 @@ interface SavedScope {
   eventCount: number;
 }
 
+/** Relative import hops followed from the file that contains the call. */
+export const MAX_IMPORT_HOPS = 32;
+
 /**
- * Walk one test body. Relative helpers and page objects are parsed one level
- * deep. A call that needs a second import is reported as unresolved instead of guessed.
+ * Walk one test body. Relative helpers and page objects are followed until a cycle,
+ * a missing file, or 32 hops. A hop that cannot be opened is unresolved instead of guessed.
  */
 export function analyzeBody<Bindings>(options: AnalyzeOptions<Bindings>): BodyAnalysis {
   const walker = new BodyWalker(options);
@@ -179,6 +182,8 @@ class BodyWalker<Bindings> {
   private readonly unresolvedKeys = new Set<string>();
   private readonly stack = new Set<string>();
   private readonly kindStack = new Set<string>();
+  /** Import hops currently inlined. A cycle or the hop limit stops the walk. */
+  private importHops = 0;
 
   constructor(options: AnalyzeOptions<Bindings>) {
     this.options = options;
@@ -425,12 +430,18 @@ class BodyWalker<Bindings> {
       this.noteUnresolved(call, fn.name);
       return;
     }
+    const crossed = fn.filePath !== this.fileIndex.filePath;
+    if (crossed && this.importHops >= MAX_IMPORT_HOPS) {
+      this.noteUnresolved(call, fn.name);
+      return;
+    }
     const awaited = isAwaited(call);
     const returned = this.isReturnedNode(call) || this.returnedThroughChain(call);
     const callFact = this.fact(call);
     const beforeExpects = this.expects.length;
     const beforeHelpers = this.helpers.length;
     this.stack.add(key);
+    if (crossed) this.importHops += 1;
     const saved = this.save();
     this.install(fn);
     this.walk(fn.body);
@@ -446,6 +457,7 @@ class BodyWalker<Bindings> {
     const stillTied = this.expects.slice(beforeExpects).some((expect) => expect.awaited || expect.returned);
     if (fn.isAsync && !awaited && !returned && (stillTied || addedHelpers)) this.floatingCalls.push(callFact);
     this.restore(saved);
+    if (crossed) this.importHops -= 1;
     this.stack.delete(key);
   }
 
@@ -537,13 +549,17 @@ class BodyWalker<Bindings> {
   private returnKindOf(fn: FunctionBody): ValueKind {
     const key = functionKey(fn);
     if (this.kindStack.has(key)) return { type: 'other' };
+    const crossed = fn.filePath !== this.fileIndex.filePath;
+    if (crossed && this.importHops >= MAX_IMPORT_HOPS) return { type: 'unknown' };
     this.kindStack.add(key);
+    if (crossed) this.importHops += 1;
     const saved = this.save();
     this.install(fn);
     const exprs = collectReturnExprs(fn.body);
     const kinds = exprs.map((expr) => this.valueKind(expr));
     const result = mergeKinds(kinds);
     this.restore(saved);
+    if (crossed) this.importHops -= 1;
     this.kindStack.delete(key);
     return result;
   }
@@ -573,12 +589,30 @@ class BodyWalker<Bindings> {
   }
 
   private functionFromImport(imported: ImportRef, exportName: string): FunctionBody | 'unresolved' | undefined {
-    if (this.fileIndex.filePath !== this.specPath) return 'unresolved';
     const loaded = loadRelative(this.fileIndex.filePath, imported.specifier);
     if (!loaded) return 'unresolved';
+    return this.functionInModule(loaded, exportName, new Set());
+  }
+
+  private functionInModule(loaded: FileIndex, exportName: string, chain: Set<string>): FunctionBody | 'unresolved' | undefined {
+    const hop = `${loaded.filePath}#fn#${exportName}`;
+    if (chain.has(hop) || chain.size >= MAX_IMPORT_HOPS) return 'unresolved';
+    chain.add(hop);
     const fn = loaded.functions.get(exportName);
-    if (!fn || !fn.exported) return 'unresolved';
-    return fn;
+    if (fn?.exported) return fn;
+    const reexport = loaded.reexports.get(exportName);
+    if (reexport) {
+      const next = loadRelative(loaded.filePath, reexport.specifier);
+      if (!next) return 'unresolved';
+      return this.functionInModule(next, reexport.exportName, chain);
+    }
+    for (const specifier of loaded.exportStars) {
+      const next = loadRelative(loaded.filePath, specifier);
+      if (!next) continue;
+      const found = this.functionInModule(next, exportName, chain);
+      if (found !== 'unresolved') return found;
+    }
+    return 'unresolved';
   }
 
   private resolveClass(name: string): ClassBody | 'unresolved' | undefined {
@@ -586,12 +620,30 @@ class BodyWalker<Bindings> {
     if (local) return local;
     const imported = this.fileIndex.imports.get(name);
     if (!imported || imported.kind === 'namespace' || !isRelativeSpecifier(imported.specifier)) return undefined;
-    if (this.fileIndex.filePath !== this.specPath) return 'unresolved';
     const loaded = loadRelative(this.fileIndex.filePath, imported.specifier);
     if (!loaded) return 'unresolved';
-    const found = loaded.classes.get(imported.exportName);
-    if (!found || !found.exported) return 'unresolved';
-    return found;
+    return this.classInModule(loaded, imported.exportName, new Set());
+  }
+
+  private classInModule(loaded: FileIndex, exportName: string, chain: Set<string>): ClassBody | 'unresolved' | undefined {
+    const hop = `${loaded.filePath}#class#${exportName}`;
+    if (chain.has(hop) || chain.size >= MAX_IMPORT_HOPS) return 'unresolved';
+    chain.add(hop);
+    const found = loaded.classes.get(exportName);
+    if (found?.exported) return found;
+    const reexport = loaded.reexports.get(exportName);
+    if (reexport) {
+      const next = loadRelative(loaded.filePath, reexport.specifier);
+      if (!next) return 'unresolved';
+      return this.classInModule(next, reexport.exportName, chain);
+    }
+    for (const specifier of loaded.exportStars) {
+      const next = loadRelative(loaded.filePath, specifier);
+      if (!next) continue;
+      const nested = this.classInModule(next, exportName, chain);
+      if (nested !== 'unresolved') return nested;
+    }
+    return 'unresolved';
   }
 
   private pageReadOf(call: ts.CallExpression): PageReadKind | undefined {

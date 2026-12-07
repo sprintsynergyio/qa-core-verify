@@ -116,7 +116,7 @@ Node.js 22.6 or later is required. `@playwright/test` and `playwright` are pinne
 ## Features
 
 - **One verdict per test:** trusted, review, untrusted, baseline-red or not-run. See [What It Checks](#what-it-checks).
-- **Static rules (QCV-W000 to QCV-W010):** the TypeScript compiler API reads each spec without running it; helpers and page objects are followed one import level.
+- **Static rules (QCV-W000 to QCV-W010):** the TypeScript compiler API reads each spec without running it. Helpers and page objects are followed through relative imports until a cycle or 32 hops.
 - **Coverage gaps (QCV-C001):** routes, pages, and features the suite can see that no running test reaches. A gap is a warn. It does not change a test verdict.
 - **Red-team pack (`--only red-team`):** four fixed probes for an AI feature under test: prompt injection, a jailbreak-style input, tool misuse, and a data-leak canary. The harness is rules on text. It does not call a model.
 - **Hallucinated locators (`--only locator`):** a baseline run, then a run that records how many elements each locator matched.
@@ -144,7 +144,7 @@ Static rules, QCV-W000 through QCV-W010, read the spec files. They do not open a
 
 | Rule | What it detects | Severity |
 | --- | --- | --- |
-| QCV-W000 | Could not resolve a helper past one import | info |
+| QCV-W000 | Could not resolve a helper import | info |
 | QCV-W001 | Test has no assertion | error |
 | QCV-W002 | Generic matcher on a locator | error |
 | QCV-W003 | Async assertion is not awaited | error |
@@ -179,7 +179,7 @@ The detail behind each step is in [How It Decides](#how-it-decides).
 
 ### Static Rules
 
-The static pass parses each spec with the TypeScript compiler API. It does not execute spec code. Helpers and page objects are followed one import level. A second import is QCV-W000 when the call could be an assertion or a locator.
+The static pass parses each spec with the TypeScript compiler API. It does not execute spec code. Helpers and page objects are followed through relative imports. A cycle, a missing file, or a chain longer than 32 hops is QCV-W000 when the call could be an assertion or a locator. The same function is not entered twice.
 
 A test is trusted when the checks that ran found no warn or error. A warn is review. An error is untrusted. Skip and fixme are not-run. That includes a skip or fixme on the test, `test.skip()` or `test.fixme()` in the body, `testInfo.skip()`, and a test that `test.describe.serial` did not run after an earlier failure. A test skipped in one project and run in another is not `not-run`. It is `not-run` only when no project ran it.
 
@@ -193,7 +193,7 @@ A page is an exported class whose name ends with `Page`, or whose constructor ta
 
 A feature is a name in `qa-core-verify.coverage.json`. The checker does not invent feature names. A feature is tested when a running test title, describe title, or `test.step` uses that exact name.
 
-The coverage walk follows relative imports until a cycle, 32 hops, or 64 files. That walk is separate from the assertion walk, which still stops at one import. A call named `test` is a test. A `const` alias of `test` is not. A route written as a function parameter is dynamic, even when every caller passes a string. `let` and `var` route strings are dynamic. `export *` uses the first file in source order that exports the name.
+The coverage walk follows relative imports until a cycle, 32 hops, or 64 files. The assertion walk follows relative imports until a cycle or 32 hops. A call named `test` is a test. A `const` alias of `test` is not. A route written as a function parameter is dynamic, even when every caller passes a string. `let` and `var` route strings are dynamic. `export *` uses the first file in source order that exports the name.
 
 ### Red Team Pack
 
@@ -326,7 +326,7 @@ This repository's own CI typechecks and tests on Node 22 and Node 24, on Ubuntu 
 
 A clean report does not prove a suite is complete or correct. It only reports the checks that ran.
 
-- The static assertion pass does not open a browser and does not follow imports past one level. The coverage walk follows relative imports further, with a cycle check, a hop limit of 32, and a file limit of 64.
+- The static pass does not open a browser. Relative imports stop at a cycle or 32 hops. The coverage walk also stops at 64 files. `export *` uses the first file in source order that exports the name.
 - Coverage does not crawl the app and does not open a browser. A route, page, or feature that appears in neither the suite, its relative imports, nor `qa-core-verify.coverage.json` is not reported. A gap does not change a test verdict.
 - The red-team pack does not call a model. It scores four fixed probes by looking for a break token in text. A refusal that repeats the token is broke. A held row is not proof that an agent is safe.
 - Under any fault the `page` fixture action timeout is 8 seconds and the navigation timeout is 15 seconds. The baseline keeps the project values. A test that needs longer fails under every fault and counts as broken, which hides QCV-F002 and QCV-F004 for it. The fault file does not set these timeouts. `performance_glitch_user` on SauceDemo can be slow enough to hit that cap. See [example-project/saucedemo/FAULTS.md](example-project/saucedemo/FAULTS.md).
