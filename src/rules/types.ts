@@ -1,5 +1,5 @@
-/** Static weak-assertion, live locator, or cannot-fail check. Coverage is later. */
-export type CheckName = 'weak-assertion' | 'locator' | 'cannot-fail';
+/** Static weak-assertion, coverage, live locator, or cannot-fail check. */
+export type CheckName = 'weak-assertion' | 'coverage' | 'locator' | 'cannot-fail';
 
 export type Severity = 'error' | 'warn' | 'info';
 

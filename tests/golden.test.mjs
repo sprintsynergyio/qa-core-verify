@@ -266,6 +266,10 @@ test('the demo config is read and the cli agrees with the static pipeline', (t) 
     countLabel(counts.info, 'info finding', 'info findings') + '.',
   ].join(' ');
   assert.ok(result.stdout.includes(summary), result.stdout);
-  assert.match(result.stdout, /Checks run: weak-assertion\./);
+  assert.match(result.stdout, /Checks run: weak-assertion, coverage\./);
+  assert.match(
+    result.stdout,
+    /Coverage: 3 routes \(3 tested, 0 gaps\), 0 pages \(0 tested, 0 gaps\), 0 features \(0 tested, 0 gaps\)\. 0 dynamic route calls\./,
+  );
   assert.doesNotMatch(result.stderr, /No tests found/);
 });

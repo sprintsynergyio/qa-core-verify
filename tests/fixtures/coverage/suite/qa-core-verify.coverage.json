@@ -1,0 +1,5 @@
+{
+  "routes": ["/catalog-only", "/home", "https://shop.example/inventory"],
+  "pages": ["MissingPage", "CartPage"],
+  "features": ["sort products", "home", "not named"]
+}

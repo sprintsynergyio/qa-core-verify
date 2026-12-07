@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { CoverageReport } from '../coverage/collect.js';
 import type { InventoryTest, SkippedDescribe, TestModifier } from '../inventory/parse.js';
 import type { Finding, Severity } from '../rules/types.js';
 import { ownerIdFor } from '../rules/types.js';
@@ -111,6 +112,8 @@ export interface Report {
   inversion?: InversionSummary;
   /** Present when `--only faults` ran. */
   faultRun?: FaultRunSummary;
+  /** Present on a static audit. Paths are relative to the project folder. */
+  coverage?: CoverageReport;
   tests: ReportTest[];
 }
 
@@ -157,6 +160,8 @@ export interface ReportInput {
   faultCells?: ReadonlyMap<string, ReportFaultCell[]>;
   /** Present when the fault-injection check ran. */
   faultRun?: FaultRunSummary;
+  /** Static coverage scan. Paths may be absolute; the report stores project-relative paths. */
+  coverage?: CoverageReport;
 }
 
 interface Row {
@@ -276,7 +281,17 @@ export function buildReport(input: ReportInput): Report {
     summary: summarize(tests),
     ...(inversion ? { inversion } : {}),
     ...(input.faultRun ? { faultRun: input.faultRun } : {}),
+    ...(input.coverage ? { coverage: relativizeCoverage(input.coverage, input.projectDir) } : {}),
     tests,
+  };
+}
+
+function relativizeCoverage(coverage: CoverageReport, projectDir: string): CoverageReport {
+  const file = (value: string): string => toProjectPath(value, projectDir);
+  return {
+    ...coverage,
+    surfaces: coverage.surfaces.map((surface) => ({ ...surface, file: file(surface.file) })),
+    gaps: coverage.gaps.map((gap) => ({ ...gap, file: file(gap.file) })),
   };
 }
 

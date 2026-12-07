@@ -42,6 +42,7 @@ export function formatMarkdown(report: Report): string {
     lines.push(note);
     lines.push('');
   }
+  if (report.coverage) lines.push(...coverageSection(report.coverage));
   lines.push('## Checks Run');
   lines.push('');
   if (report.checksRun.length === 0) lines.push('None.');
@@ -104,6 +105,41 @@ function formatFinding(finding: ReportFinding): string[] {
   ];
   if (finding.relatedLintRule) lines.push(`- Related Lint Rule: ${inline(finding.relatedLintRule)}`);
   lines.push('- Evidence:', '', fence(preserveBlock(finding.evidence)), '', '- Fix:', '', fence(preserveBlock(finding.fixHint)), '');
+  return lines;
+}
+
+function coverageSection(coverage: NonNullable<Report['coverage']>): string[] {
+  const lines = [
+    '## Coverage',
+    '',
+    '| Kind | Seen | Tested | Gaps |',
+    '| --- | --- | --- | --- |',
+    `| Route | ${coverage.routes.seen} | ${coverage.routes.tested} | ${coverage.routes.gaps} |`,
+    `| Page | ${coverage.pages.seen} | ${coverage.pages.tested} | ${coverage.pages.gaps} |`,
+    `| Feature | ${coverage.features.seen} | ${coverage.features.tested} | ${coverage.features.gaps} |`,
+    '',
+    `Dynamic route calls: ${coverage.dynamicRoutes}.`,
+    '',
+  ];
+  if (coverage.importWalkStopped) {
+    lines.push('The import walk stopped before every relative file was opened.');
+    lines.push('');
+  }
+  if (coverage.gaps.length === 0) {
+    lines.push('No gaps.');
+    lines.push('');
+    return lines;
+  }
+  lines.push('### Gaps');
+  lines.push('');
+  for (const gap of coverage.gaps) {
+    lines.push(`#### ${inline(gap.ruleId)} ${inline(gap.kind)} ${inline(gap.name)}`);
+    lines.push('');
+    lines.push(`- Severity: ${gap.severity}`);
+    lines.push(`- Location: ${inline(displayText(gap.file))}:${gap.line}:${gap.column}`);
+    lines.push(`- Message: ${inline(gap.message)}`);
+    lines.push('- Evidence:', '', fence(preserveBlock(gap.evidence)), '', '- Fix:', '', fence(preserveBlock(gap.fixHint)), '');
+  }
   return lines;
 }
 

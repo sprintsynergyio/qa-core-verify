@@ -13,11 +13,12 @@
     "project": { "$ref": "#/$defs/project" },
     "checksRun": {
       "type": "array",
-      "items": { "enum": ["weak-assertion", "locator", "cannot-fail"] }
+      "items": { "enum": ["weak-assertion", "coverage", "locator", "cannot-fail"] }
     },
     "summary": { "$ref": "#/$defs/summary" },
     "inversion": { "$ref": "#/$defs/inversion" },
     "faultRun": { "$ref": "#/$defs/faultRun" },
+    "coverage": { "$ref": "#/$defs/coverage" },
     "tests": {
       "type": "array",
       "items": { "$ref": "#/$defs/test" }
@@ -201,13 +202,73 @@
         }
       }
     },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["routes", "pages", "features", "dynamicRoutes", "importWalkStopped", "surfaces", "gaps"],
+      "properties": {
+        "routes": { "$ref": "#/$defs/coverageTally" },
+        "pages": { "$ref": "#/$defs/coverageTally" },
+        "features": { "$ref": "#/$defs/coverageTally" },
+        "dynamicRoutes": { "type": "integer", "minimum": 0 },
+        "importWalkStopped": { "type": "boolean" },
+        "surfaces": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/coverageSurface" }
+        },
+        "gaps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/coverageGap" }
+        }
+      }
+    },
+    "coverageTally": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seen", "tested", "gaps"],
+      "properties": {
+        "seen": { "type": "integer", "minimum": 0 },
+        "tested": { "type": "integer", "minimum": 0 },
+        "gaps": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "coverageSurface": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name", "tested", "file", "line", "column"],
+      "properties": {
+        "kind": { "enum": ["route", "page", "feature"] },
+        "name": { "type": "string", "minLength": 1 },
+        "tested": { "type": "boolean" },
+        "file": { "type": "string" },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "coverageGap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ruleId", "severity", "kind", "name", "file", "line", "column", "message", "evidence", "fixHint"],
+      "properties": {
+        "ruleId": { "const": "QCV-C001" },
+        "severity": { "const": "warn" },
+        "kind": { "enum": ["route", "page", "feature"] },
+        "name": { "type": "string", "minLength": 1 },
+        "file": { "type": "string" },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 },
+        "message": { "type": "string", "minLength": 1 },
+        "evidence": { "type": "string", "minLength": 1 },
+        "fixHint": { "type": "string", "minLength": 1 }
+      }
+    },
     "finding": {
       "type": "object",
       "additionalProperties": false,
       "required": ["ruleId", "check", "severity", "file", "line", "column", "message", "evidence", "fixHint"],
       "properties": {
         "ruleId": { "type": "string", "minLength": 1 },
-        "check": { "enum": ["weak-assertion", "locator", "cannot-fail"] },
+        "check": { "enum": ["weak-assertion", "coverage", "locator", "cannot-fail"] },
         "severity": { "enum": ["error", "warn", "info"] },
         "file": { "type": "string" },
         "line": { "type": "integer", "minimum": 1 },
