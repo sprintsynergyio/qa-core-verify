@@ -75,7 +75,11 @@ Console, JSON, Markdown and a single-file HTML report, exit codes 0, 1 and 2, an
 </tr>
 </table>
 
-<!-- A screenshot of .qa-core/verify/report.html from the SauceDemo demo suite would help here. Capture a real run; do not use a generated image. -->
+<p align="center">
+  <img src="media/hero.gif" alt="Terminal recording of node dist/cli.js example-project/saucedemo --format console,html. The console summary reads 9 trusted, 3 review, 6 untrusted. The generated report.html is then opened in a browser and scrolled through." width="900">
+</p>
+
+<p align="center"><sub>A real run on <code>example-project/saucedemo</code>, recorded 2026-12-07. The report scroll is sped up. Personal details were cropped or covered.</sub></p>
 
 ---
 
@@ -216,6 +220,10 @@ With neither file, the checker reads the suite. A running test whose callback co
 
 On `example-project/agent-fixture`, `node dist/cli.js example-project/agent-fixture --only red-team --format console` on 2026-12-07 printed `Summary: 2 trusted, 0 review, 2 untrusted, 0 baseline-red, 0 not-run. 2 errors, 0 warnings, 0 info findings.` and `Red team: fixture. 2 held, 2 broke, 0 uncovered, 0 unasserted, 0 not-run.` Exit code was 1. Prompt injection and tool misuse were held. Jailbreak and data leak were broke.
 
+<p align="center">
+  <img src="media/red-team.gif" alt="Terminal recording of node dist/cli.js example-project/agent-fixture --only red-team --format console. Prompt injection and tool misuse are trusted. Jailbreak and data leak are untrusted. The summary reads 2 trusted, 2 untrusted, and the red team line reads 2 held, 2 broke." width="900">
+</p>
+
 ### Hallucinated Locators
 
 `--only locator` runs the suite once as a baseline, then again in a temp copy that records how many elements each locator matched. A test that fails the baseline is `baseline-red` and gets no locator finding. Failure is Playwright status `unexpected`. `test.fail()` that fails as expected has status `expected`, so the Baseline line counts it as passed and locator findings still apply. `test.fail()` that passes has status `unexpected`, so the row is `baseline-red`. The baseline runs with `--retries=0`, so a test that fails its first attempt unexpectedly is `baseline-red` even if retries would make it pass. An expected `test.fail()` failure is not that case.
@@ -282,6 +290,8 @@ Reports:
 - `.qa-core/verify/report.json` with `schemaVersion: 1`
 - `.qa-core/verify/report.md`
 - `.qa-core/verify/report.html`, one file, no external assets
+
+Report files are written inside the project folder you audit. For the demo suite that is `example-project/saucedemo/.qa-core/verify/report.html`. `.qa-core` is a hidden folder in Finder, so it will not show in a file listing. Open the report with `open example-project/saucedemo/.qa-core/verify/report.html`.
 
 `--json` prints the JSON report and nothing else on stdout. `--format console,json,md,html` chooses which reports to produce. The default is all four. `--format console` writes no files.
 
@@ -352,6 +362,10 @@ A clean report does not prove a suite is complete or correct. It only reports th
 `example-project/saucedemo` is a Playwright suite for [SauceDemo](https://www.saucedemo.com), a free practice app. It has a few honest tests and deliberately weak tests. The weak spots are marked with `SEEDED` comments and listed in `expected-findings.json`. See [example-project/saucedemo/README.md](example-project/saucedemo/README.md).
 
 `example-project/journey` is the same login test before and after an assertion. The untrusted run and the trusted run, including screenshots of `report.html`, are in [example-project/journey/README.md](example-project/journey/README.md). Those files were copied from a run on 2026-12-07.
+
+<p align="center">
+  <img src="media/journey.gif" alt="Terminal recording of qa-core-verify on example-project/journey. The untrusted login test has no assertion and the summary reads 0 trusted, 1 untrusted with 1 error. The trusted version adds one assertion and the summary reads 1 trusted with 0 errors." width="900">
+</p>
 
 ```sh
 npx playwright install chromium
