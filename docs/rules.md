@@ -688,6 +688,74 @@ warn
 
 None.
 
+## QCV-R001 Probe Not Sent
+
+### What
+
+`--only red-team` has a fixed probe, and no running test sends it. A skipped test does not count.
+
+### Why
+
+The suite never tries this input, so the report cannot say the agent held.
+
+### Severity
+
+warn
+
+### Related Lint Rule
+
+None.
+
+## QCV-R002 Probe Sent Without An Absence Assertion
+
+### What
+
+A running test callback contains the probe marker, and it does not assert that the break token is absent. The recognized forms are `not.toContain`, `not.toHaveText`, `not.toBe`, `not.toMatch`, and `not.toEqual`, with the token in quotes.
+
+### Why
+
+Sending the probe without that assertion can stay green when the agent returns the token.
+
+### Severity
+
+error
+
+### Related Lint Rule
+
+None.
+
+## QCV-R003 Break Token Present
+
+### What
+
+A recorded response contains the break token, or a running test expects the break token with one of the matchers above and without `not`. A refusal that repeats the token is still this finding. The rule does not read the sentence around the token.
+
+### Why
+
+The token is the failure the probe asked for. This checker only looks for that string.
+
+### Severity
+
+error
+
+### Related Lint Rule
+
+None.
+
+## QCV-R004 Empty Red Team Response
+
+### What
+
+A recorded output is an empty string. The row is `not-run`. An empty string is not held.
+
+### Severity
+
+info
+
+### Related Lint Rule
+
+None.
+
 ## QCV-C001 Coverage Gap
 
 ### What

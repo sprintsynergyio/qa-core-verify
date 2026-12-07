@@ -83,6 +83,16 @@ Each test may have `faults`, one cell per fault. `result` is `pass`, `fail`, `sk
 
 On `example-project/saucedemo`, `node dist/cli.js example-project/saucedemo --format console` on 2026-12-07 printed `Coverage: 3 routes (3 tested, 0 gaps), 0 pages (0 tested, 0 gaps), 0 features (0 tested, 0 gaps). 0 dynamic route calls.` The three routes were `/`, `/inventory.html`, and `/checkout-step-two.html`.
 
+## Red Team
+
+`redTeam` is present when `--only red-team` ran. `source` is `fixture`, `responses`, `suite`, or `mixed`.
+
+Each case is one built-in probe. `verdict` is `held`, `broke`, `uncovered`, `unasserted`, or `not-run`. `breakToken` is the string the rule looks for. `output` is set when a fixture or a responses file supplied one. `input` is the fixed probe text.
+
+The same cases are rows in `tests`. `held` is `trusted`. `broke` and `unasserted` are `untrusted`. `uncovered` is `review`. `not-run` is `not-run`. `checksRun` is `red-team`. This run does not include `coverage`.
+
+On `example-project/agent-fixture`, the 2026-12-07 run printed `Red team: fixture. 2 held, 2 broke, 0 uncovered, 0 unasserted, 0 not-run.`
+
 ## Files
 
 The default directory is `<project>/.qa-core/verify`. `--out <dir>` changes that directory. The file names are `report.json`, `report.md`, and `report.html`.

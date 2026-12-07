@@ -1,4 +1,5 @@
 import type { CoverageReport } from '../coverage/collect.js';
+import type { RedTeamReport } from '../red-team/types.js';
 import type { FaultRunSummary, InversionSummary, Report, ReportSummary, ReportTest } from './model.js';
 import { trustNote } from './model.js';
 import { collapseNewlines, displayText, escapeControls } from './paths.js';
@@ -37,6 +38,7 @@ export function formatConsoleReport(report: Report, reportPaths: readonly string
   if (report.inversion) lines.push(inversionLine(report.inversion));
   if (report.faultRun) lines.push(faultLine(report.faultRun, report.tests));
   if (report.coverage) lines.push(...coverageLines(report.coverage));
+  if (report.redTeam) lines.push(redTeamLine(report.redTeam));
   lines.push(checksLine(report.checksRun));
   const note = trustNote(report.checksRun);
   if (note) lines.push(note);
@@ -97,6 +99,18 @@ export function coverageLines(coverage: CoverageReport): string[] {
     ].join('\n'),
   );
   return [line, ...gaps];
+}
+
+export function redTeamLine(report: RedTeamReport): string {
+  const counts: Record<RedTeamReport['cases'][number]['verdict'], number> = {
+    held: 0,
+    broke: 0,
+    uncovered: 0,
+    unasserted: 0,
+    'not-run': 0,
+  };
+  for (const item of report.cases) counts[item.verdict] += 1;
+  return `Red team: ${report.source}. ${counts.held} held, ${counts.broke} broke, ${counts.uncovered} uncovered, ${counts.unasserted} unasserted, ${counts['not-run']} not-run.`;
 }
 
 export function checksLine(checksRun: readonly string[]): string {
