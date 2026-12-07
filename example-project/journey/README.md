@@ -4,7 +4,7 @@ The same test, before and after an assertion was added. Both folders are Playwri
 
 `untrusted/tests/login.spec.ts` opens `/` and does not call `expect`. `trusted/tests/login.spec.ts` is that test plus `toHaveURL(/inventory/)`.
 
-These files were copied from the commands below on 2026-12-07. `untrusted.stdout.txt` and `trusted.stdout.txt` are the stdout of those commands. The exit codes were 1 and 0. The PNG files are screenshots of `report.html` from the same runs (`--format html`). They are not drawings. The header version is the package version at the time of the run.
+These files were copied from the commands below on 2026-12-07. `untrusted.stdout.txt` and `trusted.stdout.txt` are the stdout of those commands. The exit codes were 1 and 0. The PNG files are screenshots of `report.html` from the same commands after the package version was set to 0.2.0. They are not drawings. The header shows that version.
 
 ```sh
 node dist/cli.js example-project/journey/untrusted --format console

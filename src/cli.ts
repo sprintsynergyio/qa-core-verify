@@ -21,7 +21,7 @@ import { CHECKS_RUN, collectFindings } from './rules/index.js';
 import type { Severity } from './rules/types.js';
 import { ToolError } from './tool-error.js';
 
-export const HELP = `qa-core-verify <project-dir> [spec globs...] [--json] [--format console,json,md,html] [--out <dir>] [--fail-on error|warn|info] [--only locator|locator-evidence|inversion|faults] [--config <file>] [--max-runs <n>] [--keep-workspace]
+export const HELP = `qa-core-verify <project-dir> [spec globs...] [--json] [--format console,json,md,html] [--out <dir>] [--fail-on error|warn|info] [--only locator|locator-evidence|inversion|faults|red-team] [--config <file>] [--max-runs <n>] [--keep-workspace]
 
 Audit a Playwright suite for weak assertions (QCV-W000 through QCV-W010).
 The static audit also reports coverage gaps (QCV-C001): routes, pages, and features the suite can see that no running test reaches.

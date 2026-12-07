@@ -34,7 +34,7 @@ export function loadRedTeamInputs(projectDir: string): { config: RedTeamConfig; 
       `${RED_TEAM_FILE_NAME} sets fixture and ${RESPONSES_FILE_NAME} is also present. Remove one of them.`,
     );
   }
-  const responses = hasResponses ? readResponses(responsesPath, config.canary) : undefined;
+  const responses = hasResponses ? readResponses(responsesPath) : undefined;
   if (responses && responsesCanary(responsesPath)) config.canary = responsesCanary(responsesPath) ?? config.canary;
   return { config, responses };
 }
@@ -52,7 +52,7 @@ function readConfig(file: string): RedTeamConfig {
   return { file, fixture: record['fixture'] === true, canary };
 }
 
-function readResponses(file: string, fallbackCanary: string): ResponseCase[] {
+function readResponses(file: string): ResponseCase[] {
   const text = fs.readFileSync(file, 'utf8');
   const record = readObject(file);
   const known = new Set(['canary', 'cases']);
@@ -80,7 +80,6 @@ function readResponses(file: string, fallbackCanary: string): ResponseCase[] {
     seen.add(item['id']);
     parsed.push({ id: item['id'], output: item['output'], file, line: lineOf(text, item['id']) });
   }
-  void fallbackCanary;
   return parsed;
 }
 
