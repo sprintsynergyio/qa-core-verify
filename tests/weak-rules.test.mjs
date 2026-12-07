@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -229,24 +231,33 @@ test('a locator helper imported one level is still a locator for QCV-W002', () =
   assert.match(findings[0].fixHint, /toBeVisible/);
 });
 
-test('a second import level is QCV-W000 and is not treated as a missing assertion', () => {
+test('a second import level is followed and counts as the test assertion', () => {
   const findings = findingsIn(path.join(fixtures, 'helpers-resolve/two-level.spec.ts'));
-  assert.equal(findings.length, 1);
-  const finding = findings[0];
-  assert.equal(finding.ruleId, 'QCV-W000');
-  assert.equal(finding.severity, 'info');
-  assert.equal(finding.message, 'Could Not Resolve Helper');
-  assert.equal(finding.evidence, 'deepAssert(page)');
-  assert.match(finding.fixHint, /deepAssert/);
+  assert.deepEqual(findings, []);
+});
+
+test('a third import level is followed and counts as the test assertion', () => {
+  const findings = findingsIn(path.join(fixtures, 'helpers-resolve/three-level.spec.ts'));
+  assert.deepEqual(findings, []);
+});
+
+test('a re-export is followed to the helper that contains the assertion', () => {
+  const findings = findingsIn(path.join(fixtures, 'helpers-resolve/reexport.spec.ts'));
+  assert.deepEqual(findings, []);
+});
+
+test('an import cycle is unresolved and is not treated as a missing assertion', () => {
+  const findings = findingsIn(path.join(fixtures, 'helpers-resolve/cycle.spec.ts'));
+  assert.equal(findings.length > 0, true);
+  assert.equal(findings.every((finding) => finding.ruleId === 'QCV-W000'), true);
   assert.equal(titlesFor(findings, 'QCV-W001').length, 0);
 });
 
-test('a locator returned through a second import is not guessed', () => {
+test('a locator returned through a second import is still a locator for QCV-W002', () => {
   const findings = findingsIn(path.join(fixtures, 'helpers-resolve/locator-two.spec.ts'));
-  assert.equal(titlesFor(findings, 'QCV-W002').length, 0);
-  assert.deepEqual(titlesFor(findings, 'QCV-W000'), ['two level locator']);
-  assert.equal(findings[0].evidence, 'title(page)');
-  assert.equal(findings[0].message, 'Could Not Resolve Helper');
+  assert.deepEqual(titlesFor(findings, 'QCV-W002'), ['two level locator']);
+  assert.equal(titlesFor(findings, 'QCV-W000').length, 0);
+  assert.match(findings[0].evidence, /wrappedTitle\(page\)/);
 });
 
 test('a page object class imported one level is resolved', () => {
@@ -270,4 +281,26 @@ test('page object fields and getters keep their locator or page read kind', () =
     ],
   );
   assert.deepEqual(findingsIn(path.join(fixtures, 'helpers-resolve/field-locators-good.spec.ts')), []);
+});
+
+test('a helper chain longer than 32 imports is unresolved and does not hang', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'qcv-hops-'));
+  const spec = path.join(root, 'chain.spec.ts');
+  fs.writeFileSync(
+    spec,
+    `import { test } from '@playwright/test';\nimport { open0 } from './link-0.ts';\ntest('long chain', async ({ page }) => {\n  await open0(page);\n});\n`,
+  );
+  for (let index = 0; index < 40; index += 1) {
+    const next = index + 1 < 40 ? `import { open${index + 1} } from './link-${index + 1}.ts';\n` : `import { expect, type Page } from '@playwright/test';\n`;
+    const body = index + 1 < 40 ? `  await open${index + 1}(page);\n` : `  await expect(page).toHaveTitle('end');\n`;
+    const pageImport = index + 1 < 40 ? `import type { Page } from '@playwright/test';\n` : '';
+    fs.writeFileSync(
+      path.join(root, `link-${index}.ts`),
+      `${pageImport}${next}export async function open${index}(page: Page): Promise<void> {\n${body}}\n`,
+    );
+  }
+  const findings = findingsIn(spec);
+  assert.equal(findings.some((finding) => finding.ruleId === 'QCV-W000'), true);
+  assert.equal(findings.some((finding) => finding.ruleId === 'QCV-W001'), false);
+  fs.rmSync(root, { recursive: true, force: true });
 });

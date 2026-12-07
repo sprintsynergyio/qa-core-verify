@@ -47,6 +47,10 @@ export interface FileIndex {
   functions: Map<string, FunctionBody>;
   classes: Map<string, ClassBody>;
   imports: Map<string, ImportRef>;
+  /** `export { name } from './other'` and `export { local as name } from './other'`. */
+  reexports: Map<string, ImportRef>;
+  /** `export * from './other'`, in source order. */
+  exportStars: string[];
 }
 
 const cache = new Map<string, FileIndex | null>();
@@ -91,11 +95,27 @@ function buildIndex(sourceFile: ts.SourceFile): FileIndex {
     functions: new Map(),
     classes: new Map(),
     imports: new Map(),
+    reexports: new Map(),
+    exportStars: [],
   };
+  const localExportAliases = new Map<string, string>();
   for (const statement of sourceFile.statements) {
     collectImports(statement, index);
+    collectReexports(statement, index, localExportAliases);
     collectFunctions(statement, index);
     collectClasses(statement, index);
+  }
+  for (const [exported, local] of localExportAliases) {
+    const fn = index.functions.get(local);
+    if (fn) {
+      fn.exported = true;
+      index.functions.set(exported, fn);
+    }
+    const found = index.classes.get(local);
+    if (found) {
+      found.exported = true;
+      index.classes.set(exported, found);
+    }
   }
   return index;
 }
@@ -120,17 +140,42 @@ function collectImports(statement: ts.Statement, index: FileIndex): void {
   }
 }
 
+function collectReexports(statement: ts.Statement, index: FileIndex, localExportAliases: Map<string, string>): void {
+  if (!ts.isExportDeclaration(statement)) return;
+  if (statement.moduleSpecifier && ts.isStringLiteral(statement.moduleSpecifier)) {
+    const specifier = statement.moduleSpecifier.text;
+    if (!statement.exportClause) {
+      index.exportStars.push(specifier);
+      return;
+    }
+    if (!ts.isNamedExports(statement.exportClause)) return;
+    for (const element of statement.exportClause.elements) {
+      const exported = element.name.text;
+      const local = element.propertyName?.text ?? exported;
+      index.reexports.set(exported, { specifier, exportName: local, kind: 'named' });
+    }
+    return;
+  }
+  if (!statement.exportClause || !ts.isNamedExports(statement.exportClause)) return;
+  for (const element of statement.exportClause.elements) {
+    const exported = element.name.text;
+    const local = element.propertyName?.text ?? exported;
+    localExportAliases.set(exported, local);
+  }
+}
+
 function collectFunctions(statement: ts.Statement, index: FileIndex): void {
   if (ts.isFunctionDeclaration(statement) && statement.name && statement.body) {
-    addFunction(
+    const fn = addFunction(
       index,
       statement.name.text,
       statement.parameters,
       statement.body,
-      isExported(statement),
+      isExported(statement) || isDefaultExport(statement),
       functionIsAsync(statement),
       false,
     );
+    if (isDefaultExport(statement)) index.functions.set('default', fn);
   }
   if (!ts.isVariableStatement(statement)) return;
   const exported = isExported(statement);

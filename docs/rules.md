@@ -8,7 +8,7 @@ Each finding has `evidence` (the source text) and `fixHint` (one change to make)
 
 ### What
 
-A test calls a local helper, and that helper calls another file. The checker opens one import. It does not open the next one.
+A test calls a helper, and that helper's import chain cannot be opened. The checker follows relative imports until a cycle, a missing file, or 32 hops. It does not guess what the missing call does.
 
 ### Why
 
@@ -20,7 +20,7 @@ Guessing that the hidden call has an assertion, or that it returns a locator, wo
 await midAssert(page);
 ```
 
-`midAssert` calls `deepAssert` from a second file. The checker does not open that file.
+`fromLeft` and `fromRight` call each other. The checker opens each file once and then stops.
 
 ### Good Example
 
@@ -28,7 +28,7 @@ await midAssert(page);
 await assertTitle(page);
 ```
 
-The spec imports `assertTitle` directly, and that function contains the `expect`.
+The spec imports `outerAssert`, which calls `midAssert`, which calls `deepAssert`. The `expect` is in the third file, and the checker opens it.
 
 ### Severity
 
@@ -800,7 +800,7 @@ When the baseline ran tests and none of those locations match the inventory, std
 
 `QCV_TEST_LOCATION_DRIFT=1` is a test-only environment variable. It forces the generated fixture to report the wrong test locations, so the drift guard above can be tested. Do not set it for a real suite. A fault run then exits 2. `user-swap` cannot set it, because names that start with `QCV_` are refused. The worker restores `Error.captureStackTrace` and `Error.prepareStackTrace` on process exit. That restore runs as the worker process ends, so it does not change the fault results of the run. The spec line of a plain test in a fault run is the check that the wrapper kept the call site.
 
-Assertion imports are followed one level, into a helper or a page object in a local file. A call that needs a second import is QCV-W000 when that call could be an assertion or a locator. A call used only as an argument to a Playwright action, such as a user name passed to `fill`, is not reported. The coverage walk is separate. It follows relative imports until a cycle, 32 hops, or 64 files.
+Assertion imports are followed through relative files until a cycle, a missing file, or 32 hops. A call that still cannot be opened is QCV-W000 when that call could be an assertion or a locator. A call used only as an argument to a Playwright action, such as a user name passed to `fill`, is not reported. The coverage walk is separate. It follows relative imports until a cycle, 32 hops, or 64 files.
 
 `test.skip(condition)` and `test.fixme(condition)` inside a test body are annotations. QCV-W009 flags the declaration forms, including `describe.fixme`.
 
